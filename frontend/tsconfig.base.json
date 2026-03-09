@@ -24,7 +24,9 @@
       "@eservices/core": ["libs/core/src/index.ts"],
       "@eservices/sdui": ["libs/sdui/src/index.ts"],
       "@eservices/ui-components": ["libs/ui-components/src/index.ts"],
-      "@eservices/i18n": ["libs/i18n/src/index.ts"]
+      "@eservices/i18n": ["libs/i18n/src/index.ts"],
+      "@eservices/feature-case": ["libs/feature-case/src/index.ts"],
+      "@eservices/feature-payments": ["libs/feature-payments/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]

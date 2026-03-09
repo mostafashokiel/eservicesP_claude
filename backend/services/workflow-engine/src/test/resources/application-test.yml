@@ -1,0 +1,45 @@
+server:
+  port: 0
+
+spring:
+  application:
+    name: workflow-engine-test
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+    open-in-view: false
+  flyway:
+    enabled: false
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: workflow-engine-test
+      auto-offset-reset: earliest
+
+camunda:
+  bpm:
+    database:
+      schema-update: true
+    job-execution:
+      enabled: false
+    history-level: full
+    admin-user:
+      id: admin
+      password: admin
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+outbox:
+  poll-interval-ms: 5000
