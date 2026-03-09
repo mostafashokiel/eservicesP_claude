@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: eservices-dev
+  labels:
+    environment: dev
+    project: eservices
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: eservices-staging
+  labels:
+    environment: staging
+    project: eservices
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: eservices-prod
+  labels:
+    environment: prod
+    project: eservices

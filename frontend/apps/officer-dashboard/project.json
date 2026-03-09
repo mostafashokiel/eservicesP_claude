@@ -1,0 +1,57 @@
+{
+  "name": "officer-dashboard",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/officer-dashboard/src",
+  "prefix": "officer",
+  "targets": {
+    "build": {
+      "executor": "@angular-devkit/build-angular:application",
+      "options": {
+        "outputPath": "dist/apps/officer-dashboard",
+        "index": "apps/officer-dashboard/src/index.html",
+        "browser": "apps/officer-dashboard/src/main.ts",
+        "polyfills": ["zone.js"],
+        "tsConfig": "apps/officer-dashboard/tsconfig.app.json",
+        "assets": ["apps/officer-dashboard/src/assets"],
+        "styles": [
+          "@angular/material/prebuilt-themes/indigo-pink.css",
+          "apps/officer-dashboard/src/styles.scss"
+        ],
+        "scripts": []
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            { "type": "initial", "maximumWarning": "500kb", "maximumError": "1mb" }
+          ],
+          "outputHashing": "all"
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        }
+      },
+      "defaultConfiguration": "production"
+    },
+    "serve": {
+      "executor": "@angular-devkit/build-angular:dev-server",
+      "options": {
+        "proxyConfig": "apps/officer-dashboard/proxy.conf.json"
+      },
+      "configurations": {
+        "production": { "buildTarget": "officer-dashboard:build:production" },
+        "development": { "buildTarget": "officer-dashboard:build:development" }
+      },
+      "defaultConfiguration": "development"
+    },
+    "test": {
+      "executor": "@nx/jest:jest",
+      "options": {
+        "jestConfig": "apps/officer-dashboard/jest.config.ts",
+        "passWithNoTests": true
+      }
+    }
+  }
+}

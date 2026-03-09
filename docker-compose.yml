@@ -1,0 +1,287 @@
+version: "3.9"
+
+services:
+  # ─── Infrastructure ────────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: eservices-postgres
+    environment:
+      POSTGRES_DB: eservices
+      POSTGRES_USER: eservices
+      POSTGRES_PASSWORD: eservices
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eservices"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: eservices-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: eservices-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,HOST://localhost:9092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:29093,HOST://0.0.0.0:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qg
+    ports:
+      - "9092:9092"
+    healthcheck:
+      test: ["CMD", "kafka-topics", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  # ─── Backend Services ──────────────────────────────────────────
+  metadata-service:
+    build:
+      context: ./backend/services/metadata-service
+      dockerfile: Dockerfile
+    container_name: eservices-metadata
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: eservices
+      DB_USERNAME: eservices
+      DB_PASSWORD: eservices
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8081/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  sdui-engine:
+    build:
+      context: ./backend/services/sdui-engine
+      dockerfile: Dockerfile
+    container_name: eservices-sdui
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      METADATA_SERVICE_URL: http://metadata-service:8081
+    ports:
+      - "8082:8082"
+    depends_on:
+      metadata-service:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8082/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  case-service:
+    build:
+      context: ./backend/services/case-service
+      dockerfile: Dockerfile
+    container_name: eservices-case
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: eservices
+      DB_USERNAME: eservices
+      DB_PASSWORD: eservices
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    ports:
+      - "8083:8083"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8083/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  notification-service:
+    build:
+      context: ./backend/services/notification-service
+      dockerfile: Dockerfile
+    container_name: eservices-notification
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: eservices
+      DB_USERNAME: eservices
+      DB_PASSWORD: eservices
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    ports:
+      - "8084:8084"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8084/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  payment-service:
+    build:
+      context: ./backend/services/payment-service
+      dockerfile: Dockerfile
+    container_name: eservices-payment
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: eservices
+      DB_USERNAME: eservices
+      DB_PASSWORD: eservices
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    ports:
+      - "8085:8085"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8085/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  iam-service:
+    build:
+      context: ./backend/services/iam-service
+      dockerfile: Dockerfile
+    container_name: eservices-iam
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: eservices
+      DB_USERNAME: eservices
+      DB_PASSWORD: eservices
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    ports:
+      - "8086:8086"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8086/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  audit-service:
+    build:
+      context: ./backend/services/audit-service
+      dockerfile: Dockerfile
+    container_name: eservices-audit
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: eservices
+      DB_USERNAME: eservices
+      DB_PASSWORD: eservices
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    ports:
+      - "8087:8087"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8087/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ─── Frontend ──────────────────────────────────────────────────
+  citizen-portal:
+    build:
+      context: ./frontend
+      dockerfile: apps/citizen-portal/Dockerfile
+    container_name: eservices-citizen
+    ports:
+      - "4200:80"
+    depends_on:
+      metadata-service:
+        condition: service_healthy
+
+  officer-dashboard:
+    build:
+      context: ./frontend
+      dockerfile: apps/officer-dashboard/Dockerfile
+    container_name: eservices-officer
+    ports:
+      - "4201:80"
+    depends_on:
+      iam-service:
+        condition: service_healthy
+      audit-service:
+        condition: service_healthy
+
+  admin-studio:
+    build:
+      context: ./frontend
+      dockerfile: apps/admin-studio/Dockerfile
+    container_name: eservices-admin
+    ports:
+      - "4202:80"
+    depends_on:
+      metadata-service:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

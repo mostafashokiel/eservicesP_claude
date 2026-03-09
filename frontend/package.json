@@ -1,0 +1,51 @@
+{
+  "name": "@eservices/platform",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start:citizen": "nx serve citizen-portal",
+    "start:admin": "nx serve admin-studio",
+    "start:officer": "nx serve officer-dashboard",
+    "build:citizen": "nx build citizen-portal --configuration=production",
+    "build:admin": "nx build admin-studio --configuration=production",
+    "build:officer": "nx build officer-dashboard --configuration=production",
+    "test": "nx run-many --target=test --all",
+    "lint": "nx run-many --target=lint --all",
+    "e2e": "nx run-many --target=e2e --all"
+  },
+  "dependencies": {
+    "@angular/animations": "^17.3.0",
+    "@angular/cdk": "^17.3.0",
+    "@angular/common": "^17.3.0",
+    "@angular/compiler": "^17.3.0",
+    "@angular/core": "^17.3.0",
+    "@angular/forms": "^17.3.0",
+    "@angular/material": "^17.3.0",
+    "@angular/platform-browser": "^17.3.0",
+    "@angular/platform-browser-dynamic": "^17.3.0",
+    "@angular/router": "^17.3.0",
+    "@ngrx/effects": "^17.1.0",
+    "@ngrx/store": "^17.1.0",
+    "@ngrx/store-devtools": "^17.1.0",
+    "keycloak-angular": "^15.0.0",
+    "keycloak-js": "^24.0.0",
+    "rxjs": "^7.8.0",
+    "tslib": "^2.6.0",
+    "zone.js": "~0.14.0"
+  },
+  "devDependencies": {
+    "@angular-devkit/build-angular": "^17.3.0",
+    "@angular/cli": "^17.3.0",
+    "@angular/compiler-cli": "^17.3.0",
+    "@nx/angular": "^18.0.0",
+    "@nx/cypress": "^18.0.0",
+    "@nx/eslint-plugin": "^18.0.0",
+    "@nx/jest": "^18.0.0",
+    "@nx/workspace": "^18.0.0",
+    "cypress": "^13.0.0",
+    "jest": "^29.7.0",
+    "jest-preset-angular": "^14.0.0",
+    "nx": "^18.0.0",
+    "typescript": "~5.3.0"
+  }
+}

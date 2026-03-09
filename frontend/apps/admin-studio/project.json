@@ -1,0 +1,58 @@
+{
+  "name": "admin-studio",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/admin-studio/src",
+  "prefix": "admin",
+  "targets": {
+    "build": {
+      "executor": "@angular-devkit/build-angular:application",
+      "options": {
+        "outputPath": "dist/apps/admin-studio",
+        "index": "apps/admin-studio/src/index.html",
+        "browser": "apps/admin-studio/src/main.ts",
+        "polyfills": ["zone.js"],
+        "tsConfig": "apps/admin-studio/tsconfig.app.json",
+        "assets": ["apps/admin-studio/src/assets"],
+        "styles": [
+          "@angular/material/prebuilt-themes/indigo-pink.css",
+          "apps/admin-studio/src/styles.scss"
+        ],
+        "scripts": []
+      },
+      "configurations": {
+        "production": {
+          "budgets": [
+            { "type": "initial", "maximumWarning": "500kb", "maximumError": "1mb" }
+          ],
+          "outputHashing": "all"
+        },
+        "development": {
+          "optimization": false,
+          "extractLicenses": false,
+          "sourceMap": true
+        }
+      },
+      "defaultConfiguration": "production"
+    },
+    "serve": {
+      "executor": "@angular-devkit/build-angular:dev-server",
+      "options": {
+        "port": 4202,
+        "proxyConfig": "apps/admin-studio/proxy.conf.json"
+      },
+      "configurations": {
+        "production": { "buildTarget": "admin-studio:build:production" },
+        "development": { "buildTarget": "admin-studio:build:development" }
+      },
+      "defaultConfiguration": "development"
+    },
+    "test": {
+      "executor": "@nx/jest:jest",
+      "options": {
+        "jestConfig": "apps/admin-studio/jest.config.ts",
+        "passWithNoTests": true
+      }
+    }
+  }
+}

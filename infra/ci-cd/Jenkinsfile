@@ -1,0 +1,181 @@
+pipeline {
+    agent { label 'docker' }
+
+    environment {
+        REGISTRY     = 'registry.eservices.gov/eservices'
+        SONAR_HOST   = credentials('sonar-host-url')
+        SONAR_TOKEN  = credentials('sonar-token')
+        KUBECONFIG   = credentials('kubeconfig')
+    }
+
+    options {
+        timeout(time: 30, unit: 'MINUTES')
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Build & Test') {
+            parallel {
+                stage('Backend') {
+                    steps {
+                        dir('backend') {
+                            sh 'mvn clean verify -P coverage'
+                        }
+                    }
+                    post {
+                        always {
+                            junit 'backend/**/target/surefire-reports/*.xml'
+                            jacoco(execPattern: 'backend/**/target/jacoco.exec')
+                        }
+                    }
+                }
+                stage('Frontend') {
+                    steps {
+                        dir('frontend') {
+                            sh 'npm ci'
+                            sh 'npx nx run-many --target=lint --all'
+                            sh 'npx nx run-many --target=test --all --ci'
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                dir('backend') {
+                    sh """
+                        mvn sonar:sonar \
+                            -Dsonar.host.url=${SONAR_HOST} \
+                            -Dsonar.token=${SONAR_TOKEN} \
+                            -Dsonar.projectKey=eservices-platform \
+                            -Dsonar.qualitygate.wait=true
+                    """
+                }
+            }
+        }
+
+        stage('OWASP Dependency Check') {
+            steps {
+                dir('backend') {
+                    sh 'mvn org.owasp:dependency-check-maven:check -DfailBuildOnCVSS=7'
+                }
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'backend/**/dependency-check-report.html', allowEmptyArchive: true
+                }
+            }
+        }
+
+        stage('Docker Build & Push') {
+            when {
+                anyOf {
+                    branch 'main'
+                    branch 'release/*'
+                }
+            }
+            steps {
+                script {
+                    def tag = env.BRANCH_NAME == 'main' ? 'latest' : env.BRANCH_NAME.replace('release/', '')
+                    def services = ['metadata-service', 'case-service', 'api-gateway', 'workflow-engine',
+                                    'notification-service', 'payment-service', 'iam-service',
+                                    'audit-service', 'file-service']
+                    services.each { svc ->
+                        dir("backend/services/${svc}") {
+                            sh "docker build -t ${REGISTRY}/${svc}:${tag} -f ../../../infra/docker/base/java17.Dockerfile ."
+                            sh "docker push ${REGISTRY}/${svc}:${tag}"
+                        }
+                    }
+                    // Frontend apps
+                    ['citizen-portal', 'admin-studio', 'officer-dashboard'].each { app ->
+                        dir('frontend') {
+                            sh "docker build -t ${REGISTRY}/${app}:${tag} --build-arg APP_NAME=${app} -f ../infra/docker/base/node20.Dockerfile ."
+                            sh "docker push ${REGISTRY}/${app}:${tag}"
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Deploy to Dev') {
+            when { branch 'main' }
+            steps {
+                script {
+                    def services = ['metadata-service', 'case-service', 'api-gateway']
+                    services.each { svc ->
+                        sh """
+                            helm upgrade --install ${svc} infra/helm/eservices-service \
+                                --namespace eservices-dev \
+                                --set image.repository=${REGISTRY}/${svc} \
+                                --set image.tag=latest \
+                                --set env.SPRING_PROFILES_ACTIVE=dev \
+                                --wait --timeout 5m
+                        """
+                    }
+                }
+            }
+        }
+
+        stage('Deploy to Staging') {
+            when { branch 'release/*' }
+            steps {
+                script {
+                    def tag = env.BRANCH_NAME.replace('release/', '')
+                    def services = ['metadata-service', 'case-service', 'api-gateway']
+                    services.each { svc ->
+                        sh """
+                            helm upgrade --install ${svc} infra/helm/eservices-service \
+                                --namespace eservices-staging \
+                                --set image.repository=${REGISTRY}/${svc} \
+                                --set image.tag=${tag} \
+                                --set env.SPRING_PROFILES_ACTIVE=staging \
+                                --wait --timeout 5m
+                        """
+                    }
+                }
+            }
+        }
+
+        stage('Deploy to Prod') {
+            when { branch 'release/*' }
+            input {
+                message 'Deploy to production?'
+                ok 'Deploy'
+            }
+            steps {
+                script {
+                    def tag = env.BRANCH_NAME.replace('release/', '')
+                    def services = ['metadata-service', 'case-service', 'api-gateway']
+                    services.each { svc ->
+                        sh """
+                            helm upgrade --install ${svc} infra/helm/eservices-service \
+                                --namespace eservices-prod \
+                                --set image.repository=${REGISTRY}/${svc} \
+                                --set image.tag=${tag} \
+                                --set env.SPRING_PROFILES_ACTIVE=prod \
+                                --set replicaCount=3 \
+                                --wait --timeout 10m
+                        """
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        failure {
+            echo 'Pipeline failed — notification would be sent here'
+        }
+        success {
+            echo 'Pipeline succeeded'
+        }
+    }
+}

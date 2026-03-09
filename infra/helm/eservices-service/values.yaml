@@ -1,0 +1,68 @@
+replicaCount: 2
+
+image:
+  repository: registry.eservices.gov/eservices
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ingress:
+  enabled: false
+  className: nginx
+  annotations: {}
+  hosts:
+    - host: api.eservices.gov
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+env:
+  SPRING_PROFILES_ACTIVE: kubernetes
+  DB_HOST: postgresql-ha-pgpool.eservices-db.svc.cluster.local
+  DB_PORT: "5432"
+  KAFKA_BOOTSTRAP_SERVERS: kafka-0.kafka-headless.eservices-kafka.svc.cluster.local:9092,kafka-1.kafka-headless.eservices-kafka.svc.cluster.local:9092,kafka-2.kafka-headless.eservices-kafka.svc.cluster.local:9092
+  REDIS_HOST: redis-sentinel.eservices-cache.svc.cluster.local
+  REDIS_PORT: "6379"
+  KEYCLOAK_URL: http://keycloak.eservices-auth.svc.cluster.local:8080
+
+vault:
+  enabled: true
+  role: eservices-app
+  secretPath: secret/data/eservices
+
+healthCheck:
+  livenessProbe:
+    path: /actuator/health/liveness
+    initialDelaySeconds: 60
+    periodSeconds: 10
+  readinessProbe:
+    path: /actuator/health/readiness
+    initialDelaySeconds: 30
+    periodSeconds: 5
+
+serviceAccount:
+  create: true
+  name: ""
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1

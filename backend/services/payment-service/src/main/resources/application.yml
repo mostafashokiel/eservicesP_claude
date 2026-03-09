@@ -1,0 +1,50 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: payment-service
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:eservices}?currentSchema=schema_payment
+    username: ${DB_USERNAME:eservices}
+    password: ${DB_PASSWORD:eservices}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: schema_payment
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  flyway:
+    enabled: true
+    schemas: schema_payment
+    default-schema: schema_payment
+    locations: classpath:db/migration
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+payment:
+  noqodi:
+    base-url: ${NOQODI_BASE_URL:https://api-stub.noqodi.com}
+    merchant-id: ${NOQODI_MERCHANT_ID:STUB_MERCHANT}
+    api-key: ${NOQODI_API_KEY:STUB_KEY}
+    callback-url: ${PAYMENT_CALLBACK_URL:http://localhost:8085/api/v1/payments/callback}
+  reconciliation:
+    cron: "0 0 2 * * *"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
